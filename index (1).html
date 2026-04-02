@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Interactive Character Sheet</title>
+<style>
+  /* Set the height and make the spell container scrollable */
+  #spell-container {
+    height: 100px !important;
+    overflow-y: auto;
+  }
+
+  * { box-sizing: border-box; font-family: 'Arial Narrow', sans-serif; }
+  body { background: #333; display: flex; flex-direction: column; align-items: center; gap: 40px; padding: 20px; margin: 0; }
+
+  .save-controls { background: #eee; padding: 15px; border-radius: 8px; width: 8.5in; border: 2px solid black; }
+  #shareLink { width: 100%; padding: 8px; font-size: 11px; background: #ddd; border: 1px solid #999; overflow: hidden; text-overflow: ellipsis; }
+  @media print { .save-controls { display: none; } }
+
+  .page { width: 8.5in; height: 11in; background: white; padding: 0.3in; box-shadow: 0 0 20px rgba(0,0,0,0.5); display: flex; flex-direction: column; position: relative; overflow: hidden; page-break-after: always; }
+
+  .header-top { display: flex; gap: 10px; border-bottom: 2px solid black; padding-bottom: 10px; margin-bottom: 10px; }
+  .header-info { flex: 1.8; display: flex; flex-direction: column; gap: 5px; }
+
+  .input-line { border: none; border-bottom: 1px solid #999; width: 100%; font-weight: bold; font-size: 14px; outline: none; background: transparent; }
+
+  .label-tiny { font-size: 8px; font-weight: 900; text-transform: uppercase; color: #444; }
+
+  .combat-stats { flex: 4.5; display: flex; justify-content: flex-end; gap: 5px; align-items: flex-start; flex-wrap: wrap; }
+
+  .stat-box { border: 1px solid black; padding: 4px; border-radius: 5px; text-align: center; margin: 2px; }
+
+  .hd-container { display: flex; flex-direction: column; gap: 2px; border: 1px solid black; padding: 3px; border-radius: 5px; min-width: 85px; }
+  .hd-row { display: flex; gap: 2px; }
+  .hd-input { width: 100%; text-align: center; border: 1px solid #ccc; font-size: 10px; padding: 1px; }
+
+  .ability-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; margin-bottom: 15px; }
+  .ability-box { border: 2px solid black; border-radius: 10px; padding: 5px; display: flex; flex-direction: column; align-items: center; }
+
+  .mod-display { font-size: 22px; font-weight: 900; width: 100%; text-align: center; border: none; outline: none; background: transparent; }
+  .score-circle { border: 1.5px solid black; border-radius: 50%; width: 20px; height: 20px; text-align: center; font-size: 10px; margin-bottom: 5px; }
+  .skill-row { width: 100%; display: flex; align-items: center; gap: 2px; border-top: 1px solid #eee; padding: 1px 0; }
+  .skill-row label { font-size: 7px; flex-grow: 1; font-weight: bold; white-space: nowrap; }
+  .skill-row input[type="text"] { width: 14px; border: none; border-bottom: 1px solid #ccc; font-size: 8px; text-align: center; background: transparent; }
+  .adv-key { font-size: 9px; font-weight: 900; margin-bottom: 6px; text-align: right; }
+  .top-notes { margin-bottom: 6px; }
+  .top-notes textarea { min-height: 26px; padding: 4px 6px; font-size: 10px; line-height: 1.2; resize: vertical; }
+  .adv-toggle { -webkit-appearance: none; appearance: none; width: 10px; height: 10px; margin: 0; cursor: pointer; position: relative; flex-shrink: 0; }
+  .adv-toggle::before { content: '☆'; font-size: 11px; color: #444; position: absolute; left: 0; top: -3px; line-height: 1; }
+  .adv-toggle:checked::before { content: '★'; color: #000; }
+  .ability-head { width: 100%; display: flex; align-items: center; justify-content: space-between; }
+  .ability-name { font-size: 8px; font-weight: 900; text-transform: uppercase; color: #444; }
+
+  .scroll-container { border: 2px solid black; border-radius: 5px; overflow-y: scroll; background: #fff; flex-grow: 1; }
+  .scroll-row { display: flex; border-bottom: 1px solid #ccc; min-height: 25px; align-items: stretch; }
+  .scroll-row textarea { border: none; border-right: 1px solid #eee; font-size: 10px; outline: none; padding: 2px; background: transparent; resize: none; overflow: hidden; height: auto; min-height: 25px; }
+  .scroll-row textarea:last-child { border-right: none; }
+  .scroll-header { display: flex; background: #f0f0f0; border-bottom: 2px solid black; font-weight: bold; font-size: 8px; position: sticky; top: 0; z-index: 10; }
+  .scroll-header div { border-right: 1px solid #ccc; padding: 2px 0; }
+  .scroll-header div:last-child { border-right: none; }
+
+  .diamond { -webkit-appearance: none; appearance: none; width: 8px; height: 8px; border: 1px solid black; border-radius: 0; transform: rotate(45deg); cursor: pointer; flex-shrink: 0; display: inline-block; background: white; margin: 0 2px; }
+  .diamond:checked { background: black; }
+  .asterisk-toggle { -webkit-appearance: none; appearance: none; width: 12px; height: 12px; border: 1px solid black; cursor: pointer; background: #fff; display: inline-flex; align-items: center; justify-content: center; margin: 0; }
+  .asterisk-toggle:checked::before { content: '*'; font-size: 10px; line-height: 1; font-weight: 900; }
+  .training-box { margin-top: 8px; width: 100%; border: 1px solid black; border-radius: 4px; padding: 6px; font-size: 10px; }
+  .training-head { font-weight: bold; margin-bottom: 3px; }
+  .training-row { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .training-item { display: flex; align-items: center; gap: 3px; font-weight: 600; }
+  .tools-input { width: 100%; border: 1px solid #ccc; padding: 3px; font-size: 10px; }
+  textarea { width: 100%; border: 2px solid black; resize: both; font-size: 11px; padding: 5px; min-height: 26px; }
+  .del-btn { background: #fee; border: none; cursor: pointer; color: red; font-weight: bold; width: 20px; font-size: 10px; display: flex; align-items: center; justify-content: center; }
+  .del-btn:hover { background: #fdd; }
+  .spell-slots-container { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin: 10px 0; border: 1px solid #ccc; padding: 5px; border-radius: 5px;}
+  .slot-row { display: flex; align-items: center; gap: 4px; font-size: 9px; font-weight: bold; }
+  .slot-line { border: none; border-bottom: 1px solid black; width: 25px; text-align: center; font-size: 10px; }
+  .eq-tools { display: flex; gap: 4px; flex-wrap: wrap; padding: 4px; border-bottom: 1px solid #aaa; background: #f2f2f2; }
+  .eq-tool-btn { border: 1px solid #777; background: #fff; font-size: 9px; font-weight: bold; padding: 2px 6px; cursor: pointer; }
+  .eq-tool-btn:hover { background: #e9e9e9; }
+  .equipment-panel { display: flex; flex-direction: column; overflow: hidden; }
+  .eq-editor { display: flex; flex-direction: row; flex: 1; min-height: 0; }
+  .eq-section { border: none; border-left: 1px solid #aaa; flex: 1; min-height: 0; min-width: 0; resize: none; font-size: 11px; padding: 5px; outline: none; }
+  .eq-section:first-child { border-left: none; }
+</style>
+</head>
+<body>
+
+<div class="save-controls">
+  <div class="label-tiny">Save Link:</div>
+  <input type="text" id="shareLink" readonly onclick="this.select()" />
+  <button onclick="copyToClipboard()" style="margin-top:5px; width:100%; background:black; color:white; border:none; padding:8px; font-weight:bold; cursor:pointer;">Copy Link</button>
+</div>
+
+<!-- PAGE 1: STATS & COMBAT -->
+<div class="page">
+  <div class="top-notes">
+    <div class="label-tiny">Additional Character Notes</div>
+    <textarea id="cnote" rows="1"></textarea>
+  </div>
+  <div class="adv-key">★ = Advantage</div>
+  <div class="header-top">
+    <div class="header-info">
+      <div><input type="text" id="n" class="input-line" style="font-size:18px;" /><div class="label-tiny">Name</div></div>
+      <div style="display:flex; gap:10px;">
+        <div style="flex:1;"><input type="text" id="bg" class="input-line" /><div class="label-tiny">Background</div></div>
+        <div style="flex:1;"><input type="text" id="cl" class="input-line" /><div class="label-tiny">Class</div></div>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <div style="flex:1;"><input type="text" id="sp" class="input-line" /><div class="label-tiny">Species</div></div>
+        <div style="flex:1;"><input type="text" id="sub" class="input-line" /><div class="label-tiny">Subclass</div></div>
+      </div>
+    </div>
+    <div class="combat-stats">
+      <div style="display:flex; flex-wrap:wrap; gap:4px;">
+        <div class="stat-box" style="width:30px;"><div class="label-tiny">LVL</div><input type="text" id="lvl" style="width:100%; text-align:center; border:none; font-weight:900;" value="1" /></div>
+        <div class="stat-box" style="width:60px; padding:4px; display:flex; flex-direction:column; align-items:center;">
+          <div class="label-tiny">AC</div>
+          <div style="display:flex; align-items:center; gap:4px;">
+            <input type="text" id="ac" style="width:35px; text-align:center; border:none; font-weight:bold;" value="10" />
+          </div>
+          <div style="font-size: 6px; margin-top: 2px;">
+            <label style="display:flex; align-items:center; gap:2px; font-size:6px;">
+              <input type="checkbox" id="shield" class="diamond" style="width:8px; height:8px;">
+              Shield
+            </label>
+          </div>
+        </div>
+        <div class="stat-box" style="width:35px;"><div class="label-tiny">PROF</div><input type="text" id="prof" style="width:100%; text-align:center; border:none; font-weight:900;" value="+2" /></div>
+      </div>
+      <div style="display:flex; gap:4px; margin-top:4px; flex-wrap:wrap;">
+        <div class="stat-box" style="width:40px;"><div class="label-tiny">Init</div><input type="text" id="init" style="width:100%; text-align:center; border:none; font-weight:900;" value="0" /></div>
+        <div class="stat-box" style="width:40px;"><div class="label-tiny">Spd</div><input type="text" id="spd" style="width:100%; text-align:center; border:none; font-weight:900;" value="30" /></div>
+        <div class="stat-box" style="width:40px;"><div class="label-tiny">Size</div><input type="text" id="size" style="width:100%; text-align:center; border:none; font-weight:900;" value="M" /></div>
+        <div class="stat-box" style="width:40px;"><div class="label-tiny">PP</div><input type="text" id="PP" style="width:100%; text-align:center; border:none; font-weight:900;" value="10" /></div>
+
+      </div>
+      
+      <div class="stat-box" style="width:11%;">
+        <div class="label-tiny">HEROIC</div>
+        <div style="display:flex; justify-content:center; gap:5px; margin-top:1px;">
+          <input type="checkbox" id="hi1" class="diamond" />
+          <input type="checkbox" id="hi2" class="diamond" />
+          <input type="checkbox" id="hi3" class="diamond" />
+        </div>
+      </div>
+      <div class="stat-box" style="min-width:65px;">
+        <div class="label-tiny">DEATH</div>
+        <div style="font-size:9px; display:flex; align-items:center; justify-content:center; gap:4px; margin-top:2px;">S: <input type="checkbox" id="ds1" class="diamond" /><input type="checkbox" id="ds2" class="diamond" /><input type="checkbox" id="ds3" class="diamond" /></div>
+        <div style="font-size:9px; display:flex; align-items:center; justify-content:center; gap:4px; margin-top:4px;">F: <input type="checkbox" id="df1" class="diamond" /><input type="checkbox" id="df2" class="diamond" /><input type="checkbox" id="df3" class="diamond" /></div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:2px; border:1px solid black; padding:3px; border-radius:5px;">
+        <div class="label-tiny" style="text-align:center;">Hit Points</div>
+        <input type="text" id="hp" style="font-size:18px; width:80px; text-align:center; border:1px solid #ccc; font-weight:bold;" />
+        <div style="display:flex; gap:2px;">
+          <input type="text" id="hpm" style="width:39px; font-size:9px; text-align:center;" placeholder="Max" />
+          <input type="text" id="hpt" style="width:39px; font-size:9px; text-align:center;" placeholder="Tmp" />
+        </div>
+      </div>
+      <div class="hd-container">
+        <div class="label-tiny" style="text-align:center;">Hit Dice</div>
+        <div class="hd-row">
+          <input type="text" id="hdt" class="hd-input" placeholder="Die" />
+          <input type="text" id="hdm" class="hd-input" placeholder="Mod" />
+        </div>
+        <div class="hd-row">
+          <input type="text" id="hds" class="hd-input" placeholder="Spent" />
+          <input type="text" id="hdx" class="hd-input" placeholder="Max" />
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="ability-grid" id="abilityContainer"></div>
+  <div style="display:flex; flex-direction:column; height:220px;">
+    <div class="label-tiny">Weapons (Press Enter in a field to add row)</div>
+    <div class="scroll-container">
+        <div class="scroll-header">
+        <div style="width:3%; text-align:center;">*</div>
+        <div style="width:22%; padding-left:5px;">NAME</div>
+        <div style="width:10%; text-align:center;">ATK</div>
+        <div style="width:15%; text-align:center;">DAMAGE</div>
+        <div style="width:45%; padding-left:5px;">NOTES</div>
+        <div style="width:5%;"></div>
+      </div>
+      <div id="weaponRows"></div>
+    </div>
+  </div>
+<!-- Container for Class Features on the left, Species Traits + Feats on the right -->
+<div style="display:flex; gap:10px; margin-top:10px; width:100%;">
+  <!-- Class Features -->
+  <div style="flex:1; display:flex; flex-direction:column;">
+    <div class="label-tiny">Class Features</div>
+    <textarea id="f1" style="width:100%; height:250px; resize:vertical; display:block;"></textarea>
+  </div>
+  
+  <!-- Species Traits + Feats stacked vertically -->
+  <div style="flex:1; display:flex; flex-direction:column;">
+    <!-- Species Traits -->
+    <div style="flex:1; display:flex; flex-direction:column;">
+      <div class="label-tiny">Species Traits</div>
+      <textarea id="f2" style="width:100%; height:150px; resize:vertical; display:block;"></textarea>
+    </div>
+    <!-- Feats directly below Species Traits -->
+    <div style="margin-top:10px; display:flex; flex-direction:column;">
+      <div class="label-tiny">Feats</div>
+      <textarea id="feats" style="width:100%; height:60px; resize:vertical; display:block;"></textarea>
+    </div>
+    <div class="training-box">
+      <div class="training-head">ARMOR TRAINING</div>
+      <div class="training-row">
+        <label class="training-item"><input type="checkbox" id="armor_light" class="diamond" />Light</label>
+        <label class="training-item"><input type="checkbox" id="armor_medium" class="diamond" />Medium</label>
+        <label class="training-item"><input type="checkbox" id="armor_heavy" class="diamond" />Heavy</label>
+        <label class="training-item"><input type="checkbox" id="armor_shields" class="diamond" />Shields</label>
+      </div>
+      <div class="training-head">WEAPONS</div>
+      <div class="training-row">
+        <label class="training-item"><input type="checkbox" id="weapon_simple" class="diamond" />Simple</label>
+        <label class="training-item"><input type="checkbox" id="weapon_martial" class="diamond" />Martial</label>
+        <label class="training-item"><input type="checkbox" id="weapon_improvised" class="diamond" />Improvised</label>
+      </div>
+      <div class="training-head">TOOLS</div>
+      <input type="text" id="tools_box" class="tools-input" placeholder="Tools" />
+    </div>
+  </div>
+</div>
+</div>
+</div>
+
+<!-- PAGE 2: SPELLS & BACKSTORY -->
+<div class="page">
+   <div style="display:flex; gap:10px; margin-bottom:5px;">
+       <div style="flex:2;"><div class="label-tiny">Appearance</div><textarea id="app" style="height:45px;"></textarea></div>
+       <div style="flex:1;"><div class="label-tiny">Alignment</div><input type="text" id="ali" class="input-line" /></div>
+   </div>
+   <div style="display:flex; gap:10px; border-bottom:2px solid black; padding-bottom:5px;">
+       <div style="flex:1;"><input type="text" id="sab" class="input-line" /><div class="label-tiny">Spell Ability</div></div>
+       <div style="flex:0.5;"><input type="text" id="smd" class="input-line" /><div class="label-tiny">Modifier</div></div>
+       <div style="flex:0.5;"><input type="text" id="sam" class="input-line" /><div class="label-tiny">Attack Modifier</div></div>
+       <div style="flex:1;"><input type="text" id="sdc" class="input-line" /><div class="label-tiny">Save DC</div></div>
+   </div>
+   <div class="spell-slots-container" id="slots"></div>
+   <div class="scroll-container" id="spell-container" style="height:100px; ">
+       <div class="scroll-header">
+           <div style="width:4%; text-align:center;">LV</div>
+           <div style="width:3%; text-align:center;">P</div>
+           <div style="width:15%; padding-left:2px;">NAME</div>
+           <div style="width:9%; text-align:center;">TIME</div>
+           <div style="width:9%; text-align:center;">RANGE</div>
+           <div style="width:3%; text-align:center;">C</div>
+           <div style="width:3%; text-align:center;">S</div>
+           <div style="width:3%; text-align:center;">V</div>
+           <div style="width:3%; text-align:center;">RIT</div>
+           <div style="width:13%; padding-left:2px;">MATERIAL</div>
+           <div style="width:30%; padding-left:2px;">NOTES</div>
+           <div style="width:5%;"></div>
+       </div>
+       <div id="spellRows"></div>
+   </div>
+  
+   <div style="display:flex; gap:10px; flex-grow:1; margin-top:10px;">
+       <div style="flex:1.2; display:flex; flex-direction:column;">
+           <div class="label-tiny">Equipment</div>
+           <div class="scroll-container equipment-panel">
+               <div class="eq-tools">
+                   <button type="button" class="eq-tool-btn" onmousedown="event.preventDefault()" onclick="toggleEquipmentBullets()">Toggle Bullets</button>
+                   <button type="button" class="eq-tool-btn" onmousedown="event.preventDefault()" onclick="addEquipmentSection()">Add Section</button>
+                   <button type="button" class="eq-tool-btn" onmousedown="event.preventDefault()" onclick="removeEquipmentSection()">Remove Section</button>
+               </div>
+               <input type="hidden" id="eq_sections" value="1" />
+               <textarea id="eq" style="display:none;"></textarea>
+               <div id="eq_editor" class="eq-editor"></div>
+               <div style="border-top:1px solid #000; padding:5px; background:#f9f9f9;">
+                   <div class="label-tiny">Attunement</div>
+                   <input type="text" id="at1" class="input-line" style="font-size:10px;" />
+                   <input type="text" id="at2" class="input-line" style="font-size:10px;" />
+                   <input type="text" id="at3" class="input-line" style="font-size:10px;" />
+               </div>
+           </div>
+           <div style="display:grid; grid-template-columns: repeat(5, 1fr); gap:2px; margin-top:5px;">
+               <div class="stat-box"><div class="label-tiny">CP</div><input id="cp" style="width:100%; border:none; text-align:center;" /></div>
+               <div class="stat-box"><div class="label-tiny">SP</div><input id="spc" style="width:100%; border:none; text-align:center;" /></div>
+               <div class="stat-box"><div class="label-tiny">EP</div><input id="ep" style="width:100%; border:none; text-align:center;" /></div>
+               <div class="stat-box"><div class="label-tiny">GP</div><input id="gp" style="width:100%; border:none; text-align:center;" /></div>
+               <div class="stat-box"><div class="label-tiny">PP</div><input id="pp" style="width:100%; border:none; text-align:center;" /></div>
+           </div>
+       </div>
+       <div style="flex:1; display:flex; flex-direction:column;">
+           <div class="label-tiny">Backstory</div>
+           <textarea id="bks" style="flex-grow:1;"></textarea>
+           <div class="label-tiny" style="margin-top:6px;">Languages</div>
+           <input type="text" id="lang" class="input-line" />
+       </div>
+   </div>
+</div>
+
+<script>
+  // Abilities and skills setup
+  const abilities = [
+    {id:'str', n:'STR', s:['Save','Athletics']},
+    {id:'dex', n:'DEX', s:['Save','Acrobatics','Sleight','Stealth']},
+    {id:'con', n:'CON', s:['Save']},
+    {id:'int', n:'INT', s:['Save','Arcana','History','Invest','Nature','Religion']},
+    {id:'wis', n:'WIS', s:['Save','Animal','Insight','Med','Percept','Surv']},
+    {id:'cha', n:'CHA', s:['Save','Decept','Intim','Perf','Persu']}
+  ];
+  const abContainer = document.getElementById('abilityContainer');
+  abilities.forEach(ab => {
+    let sHtml = ab.s.map(sk => `<div class="skill-row"><input type="checkbox" id="${ab.id}_${sk}_a" class="adv-toggle" /><input type="checkbox" id="${ab.id}_${sk}_p" class="diamond" /><input type="text" id="${ab.id}_${sk}_v" /><label>${sk}</label></div>`).join('');
+    abContainer.innerHTML += `<div class="ability-box"><div class="ability-head"><div class="ability-name">${ab.n}</div><input type="checkbox" id="${ab.id}_a" class="adv-toggle" /></div><input type="text" id="${ab.id}_m" class="mod-display" value="+0" /><input type="text" id="${ab.id}_s" class="score-circle" value="10" />${sHtml}</div>`;
+  });
+
+  function autoExpand(el) {
+    el.style.height = 'inherit';
+    el.style.height = el.scrollHeight + 'px';
+  }
+
+  let wCount = 0, sCount = 0;
+
+  function addWeaponRow(afterRow = null) {
+    let i = wCount++;
+    let row = document.createElement('div'); row.className = 'scroll-row';
+    row.innerHTML = `<div style="width:3%; display:flex; align-items:center; justify-content:center; border-right:1px solid #eee;"><input type="checkbox" id="w${i}m" class="asterisk-toggle" /></div>
+                     <textarea id="w${i}n" style="width:22%" oninput="autoExpand(this)" onkeydown="handleEnter(event, 'weapon')"></textarea>
+                     <textarea id="w${i}a" style="width:10%; text-align:center;" oninput="autoExpand(this)" onkeydown="handleEnter(event, 'weapon')"></textarea>
+                     <textarea id="w${i}d" style="width:15%; text-align:center;" oninput="autoExpand(this)" onkeydown="handleEnter(event, 'weapon')"></textarea>
+                     <textarea id="w${i}x" style="width:45%" oninput="autoExpand(this)" onkeydown="handleEnter(event, 'weapon')"></textarea>
+                     <div class="del-btn" onclick="this.parentElement.remove(); updateUrl();">×</div>`;
+    const container = document.getElementById('weaponRows');
+    if (afterRow && afterRow.parentElement === container) {
+      container.insertBefore(row, afterRow.nextSibling);
+    } else {
+      container.appendChild(row);
+    }
+    return row;
+  }
+
+  function addSpellRow(afterRow = null) {
+    let i = sCount++;
+    let row = document.createElement('div'); row.className = 'scroll-row';
+    row.innerHTML = `<textarea id="s${i}l" style="width:4%; text-align:center;" oninput="autoExpand(this)" onkeydown="handleEnter(event, 'spell')"></textarea>
+                     <div style="width:3%; display:flex; align-items:center; justify-content:center; border-right:1px solid #eee;"><input type="checkbox" id="s${i}p" class="diamond" /></div>
+                     <textarea id="s${i}n" style="width:15%;" oninput="autoExpand(this)" onkeydown="handleEnter(event, 'spell')"></textarea>
+                     <textarea id="s${i}t" style="width:9%;" oninput="autoExpand(this)" onkeydown="handleEnter(event, 'spell')"></textarea>
+                     <textarea id="s${i}r" style="width:9%;" oninput="autoExpand(this)" onkeydown="handleEnter(event, 'spell')"></textarea>
+                     <div style="width:3%; display:flex; align-items:center; justify-content:center; border-right:1px solid #eee;"><input type="checkbox" id="s${i}c" class="diamond" /></div>
+                     <div style="width:3%; display:flex; align-items:center; justify-content:center; border-right:1px solid #eee;"><input type="checkbox" id="s${i}s" class="diamond" /></div>
+                     <div style="width:3%; display:flex; align-items:center; justify-content:center; border-right:1px solid #eee;"><input type="checkbox" id="s${i}v" class="diamond" /></div>
+                     <div style="width:3%; display:flex; align-items:center; justify-content:center; border-right:1px solid #eee;"><input type="checkbox" id="s${i}rt" class="diamond" /></div>
+                     <textarea id="s${i}g" style="width:13%;" oninput="autoExpand(this)" onkeydown="handleEnter(event, 'spell')"></textarea>
+                     <textarea id="s${i}x" style="width:30%;" oninput="autoExpand(this)" onkeydown="handleEnter(event, 'spell')"></textarea>
+                     <div class="del-btn" onclick="this.parentElement.remove(); updateUrl();">×</div>`;
+    const container = document.getElementById('spellRows');
+    if (afterRow && afterRow.parentElement === container) {
+      container.insertBefore(row, afterRow.nextSibling);
+    } else {
+      container.appendChild(row);
+    }
+    return row;
+  }
+
+  function handleEnter(e, type) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      const currentRow = e.target.closest('.scroll-row');
+      const newRow = type === 'weapon' ? addWeaponRow(currentRow) : addSpellRow(currentRow);
+      newRow.querySelector('textarea:first-child').focus();
+    }
+  }
+
+  // Initialize with some rows
+  for(let i=0; i<3; i++) { addWeaponRow(); addSpellRow(); }
+
+  // Spell slots setup
+  const slts = [[4,'L1'],[3,'L2'],[3,'L3'],[3,'L4'],[3,'L5'],[2,'L6'],[2,'L7'],[1,'L8'],[1,'L9']];
+  slts.forEach((s, idx) => {
+    let chks = ''; for(let i=0; i<s[0]; i++) chks += `<input type="checkbox" id="sl${idx}_${i}" class="diamond" />`;
+    document.getElementById('slots').innerHTML += `<div class="slot-row">${s[1]} <input id="sl${idx}v" class="slot-line" /> ${chks}</div>`;
+  });
+
+  // Utility functions to sanitize short ID from URL
+  function sanitizeShortId(raw) {
+    if (typeof raw !== 'string') return null;
+    const cleaned = raw.trim().toLowerCase();
+    return /^[a-z]{6,12}$/.test(cleaned) ? cleaned : null; // 6-12 lowercase letters only
+  }
+
+  // Read short ID from pathname (/abcxyz)
+  function getShortIdFromLocation() {
+    const path = window.location.pathname;
+    if (!path || path === '/') return null;
+    const trimmed = path.startsWith('/') ? path.slice(1) : path;
+    return sanitizeShortId(trimmed);
+  }
+
+  // Build the base URL using current location protocol and hostname prefixing 'app.'
+  function getBaseUrl() {
+    return `${window.location.protocol}//app.${window.location.hostname}/`;
+  }
+
+  // Build full share URL with short ID appended directly (no hash)
+  function buildShareUrl(shortId) {
+    return shortId ? `${getBaseUrl()}${shortId}` : getBaseUrl();
+  }
+
+  // State collector collects all inputs and checkboxes except shareLink input
+  function collectState() {
+    const state = {};
+    document.querySelectorAll('input, textarea').forEach(el => {
+      if (el.id && el.id !== 'shareLink') {
+        if (el.type === 'checkbox') {
+          if (el.checked) state[el.id] = '1';
+        } else if (el.value !== '' && el.value !== '10' && el.value !== '+0') {
+          state[el.id] = el.value;
+        }
+      }
+    });
+    return state;
+  }
+
+  // Ensure weapon/spell rows count matches content keys so newly loaded state always displays all rows
+  function ensureDynamicRows(keys) {
+    let maxW = 0, maxS = 0;
+    keys.forEach(key => {
+      const m = key.match(/^w(\d+)/);
+      const ms = key.match(/^s(\d+)/);
+      if (m) maxW = Math.max(maxW, parseInt(m[1], 10));
+      if (ms) maxS = Math.max(maxS, parseInt(ms[1], 10));
+    });
+    while (wCount <= maxW) addWeaponRow();
+    while (sCount <= maxS) addSpellRow();
+  }
+
+  let updateTimer = null;
+  let currentShortId = null;
+
+  // Save state to backend and update URL path and share link text input
+  async function updateUrl() {
+    clearTimeout(updateTimer);
+    updateTimer = setTimeout(async () => {
+      const state = collectState();
+      try {
+        const id = await saveShortState(state);
+        currentShortId = id;
+        const url = buildShareUrl(id);
+        document.getElementById('shareLink').value = url;
+
+        // Update browser URL path without reload
+        if (window.location.pathname !== '/' + id) {
+          window.history.replaceState(null, '', '/' + id);
+        }
+      } catch (error) {
+        // fallback: just show current URL
+        currentShortId = null;
+        document.getElementById('shareLink').value = window.location.href;
+      }
+    }, 500);
+  }
+
+  // Copy link input value on button click
+  function copyToClipboard() {
+    navigator.clipboard.writeText(document.getElementById("shareLink").value);
+    alert("Link Copied!");
+  }
+
+  // Save state to backend (assumes /netlify/functions/sheet-link)
+  async function saveShortState(state) {
+    const response = await fetch('/.netlify/functions/sheet-link', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: currentShortId || undefined, state })
+    });
+    if (!response.ok) throw new Error('short-link save failed');
+    const data = await response.json();
+    if (!data || typeof data.id !== 'string') throw new Error('short-link id missing');
+    currentShortId = data.id;
+    return currentShortId;
+  }
+
+  // Fetch saved state from backend for given short ID
+  async function fetchShortState(id) {
+    const response = await fetch('/.netlify/functions/sheet-link?id=' + encodeURIComponent(id));
+    if (!response.ok) throw new Error('short-link load failed');
+    const data = await response.json();
+    if (!data || typeof data.state !== 'object') throw new Error('short-link state missing');
+    return data.state;
+  }
+
+  // When page loads, try load saved state from URL pathname shortId, or search parameters, then fill inputs
+  window.onload = async function() {
+    const params = new URLSearchParams(window.location.search);
+    let state = null;
+    const shortIdFromPath = getShortIdFromLocation();
+    if (shortIdFromPath) {
+      currentShortId = shortIdFromPath;
+      try {
+        state = await fetchShortState(currentShortId);
+      } catch (_) {
+        currentShortId = null;
+      }
+    } else if (params.has('s')) {
+      currentShortId = sanitizeShortId(params.get('s'));
+      if (currentShortId) {
+        try {
+          state = await fetchShortState(currentShortId);
+        } catch (_) {
+          currentShortId = null;
+        }
+      }
+    } else if (params.has('d')) {
+      // if you have decodeState function, use here (not included in minimal example)
+      // state = await decodeState(params.get('d')); 
+      // else fallback:
+      state = null;
+    } else if (params.toString()) {
+      state = {};
+      for (const [key, value] of params.entries()) state[key] = value;
+    }
+    if (state && Object.keys(state).length) {
+      ensureDynamicRows(Object.keys(state));
+      Object.entries(state).forEach(([key, value]) => {
+        const el = document.getElementById(key);
+        if (!el) return;
+        if (el.type === 'checkbox') {
+          el.checked = (value === '1');
+        } else {
+          el.value = value;
+          if (el.tagName === 'TEXTAREA') autoExpand(el);
+        }
+      });
+    }
+    updateUrl();
+  };
+
+  // Update URL on any input change
+  document.addEventListener('input', updateUrl);
+  // Equipment editor logic
+function getEqEditor() {
+  return document.getElementById('eq_editor');
+}
+
+function getEqSectionsCount() {
+  return parseInt(document.getElementById('eq_sections').value, 10) || 1;
+}
+
+function setEqSectionsCount(count) {
+  document.getElementById('eq_sections').value = count;
+}
+
+function addEquipmentSection() {
+  let count = getEqSectionsCount();
+  count++;
+  setEqSectionsCount(count);
+  const eqEditor = getEqEditor();
+  const textarea = document.createElement('textarea');
+  textarea.className = 'eq-section';
+  textarea.id = 'eq-sec-' + count;
+  eqEditor.appendChild(textarea);
+}
+
+function removeEquipmentSection() {
+  let count = getEqSectionsCount();
+  if (count <= 1) return; // At least one section
+  setEqSectionsCount(count - 1);
+  const eqEditor = getEqEditor();
+  const lastSection = eqEditor.querySelector(`#eq-sec-${count}`);
+  if(lastSection) eqEditor.removeChild(lastSection);
+}
+
+function toggleEquipmentBullets() {
+  const eqEditor = getEqEditor();
+  const sections = eqEditor.querySelectorAll('textarea');
+  sections.forEach(sec => {
+    if (sec.style.listStyleType === 'disc') {
+      sec.style.listStyleType = 'none';
+      sec.style.paddingLeft = '';
+    } else {
+      sec.style.listStyleType = 'disc';
+      sec.style.paddingLeft = '20px';
+    }
+  });
+}
+
+// Initialize one equipment section on page load if none exist
+window.addEventListener('DOMContentLoaded', () => {
+  const eqEditor = getEqEditor();
+  if (eqEditor.children.length === 0) {
+    addEquipmentSection();
+  }
+});
+
+</script>
+</body>
+</html>
